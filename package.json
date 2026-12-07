@@ -19,7 +19,7 @@
 	},
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/konsepto-eu/n8n-nodes-pdfgigi.git"
+		"url": "git+https://github.com/konsepto-eu/n8n-nodes-pdfgigi.git"
 	},
 	"scripts": {
 		"build": "n8n-node build",
@@ -56,5 +56,8 @@
 	},
 	"bugs": {
 		"url": "https://github.com/konsepto-eu/n8n-nodes-pdfgigi/issues"
+	},
+	"publishConfig": {
+		"access": "public"
 	}
 }
