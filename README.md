@@ -31,7 +31,7 @@ On your own n8n: **Settings › Community Nodes › Install**, and enter `n8n-no
 
 Each Create operation returns the PDF's `id`, a signed download `url` (it works for one hour), `expiresAt`, `pages` and `bytes`. Turn on **Download the PDF** to also get the file itself as binary data, ready for an Email, Google Drive or S3 node.
 
-Options: page format (A4, Letter), landscape, margins, file name, password, compression; for HTML and web addresses also header, footer, JavaScript, wait for a CSS selector and a delay; for templates also Factur-X / ZUGFeRD e-invoices and fields printed as raw HTML.
+Options: page format (A4, Letter), landscape, margins, file name, password, compression; for HTML and web addresses also header, footer, JavaScript, wait for a CSS selector and a delay; for templates also e-invoices (E-Invoice: a Factur-X / ZUGFeRD PDF, the invoice data as XML in EN 16931, or XRechnung for German public bodies; XML and XRechnung come back as an XML file) and fields printed as raw HTML.
 
 **PDFGigi Trigger** node
 

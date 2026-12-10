@@ -52,12 +52,44 @@ const renderOptions: INodeProperties = {
 			displayOptions: { show: { '/operation': ['html', 'url'] } },
 		},
 		{
-			displayName: 'Factur-X',
+			displayName: 'E-Invoice',
+			name: 'einvoice',
+			type: 'options',
+			options: [
+				{
+					name: 'E-Invoice PDF (Factur-X)',
+					value: 'facturx',
+					description: 'A PDF/A-3 with the EN 16931 invoice XML inside (Factur-X / ZUGFeRD)',
+				},
+				{
+					name: 'XML (EN 16931)',
+					value: 'xml',
+					description: 'The invoice data on its own, in the CII syntax, for your e-invoice provider',
+				},
+				{
+					name: 'XRechnung',
+					value: 'xrechnung',
+					description:
+						'XRechnung 3.0 for German public bodies: needs the Leitweg-ID as buyerReference, issuer.contact, issuer.phone, issuer.email, customer.email and payment.iban',
+				},
+				{
+					name: 'Off: a Plain PDF',
+					value: 'none',
+					description: 'A plain PDF, even when the saved invoice has an e-invoice chosen',
+				},
+			],
+			default: 'facturx',
+			description:
+				'What the invoice comes back as. Only for the invoice template or a saved invoice, on paid plans. XML and XRechnung come back as an XML file.',
+			displayOptions: { show: { '/operation': ['template'] } },
+		},
+		{
+			displayName: 'Factur-X (Older Option)',
 			name: 'facturx',
 			type: 'boolean',
 			default: false,
 			description:
-				'Whether to make a Factur-X / ZUGFeRD e-invoice (PDF/A-3 with its XML). Only for the invoice template or a saved invoice.',
+				'Whether to make a Factur-X / ZUGFeRD e-invoice. The older name of E-Invoice: E-Invoice PDF; use E-Invoice instead. When both are set, E-Invoice counts.',
 			displayOptions: { show: { '/operation': ['template'] } },
 		},
 		{
@@ -139,7 +171,7 @@ const renderOptions: INodeProperties = {
 			typeOptions: { password: true },
 			default: '',
 			description:
-				'The PDF opens only with this password (6 to 128 characters). Not with Factur-X.',
+				'The PDF opens only with this password (6 to 128 characters). Not with an e-invoice.',
 		},
 		{
 			displayName: 'Raw HTML Fields',
@@ -293,7 +325,7 @@ export class PdfGigi implements INodeType {
 				default: false,
 				displayOptions: show(PDF_OPERATIONS),
 				description:
-					'Whether to add the PDF file to the output (to send by email or upload). The link is always in the output.',
+					'Whether to add the file (the PDF, or the XML of an e-invoice made as XML) to the output, to send by email or upload. The link is always in the output.',
 			},
 			{
 				displayName: 'Put Output File in Field',
@@ -381,19 +413,22 @@ export class PdfGigi implements INodeType {
 				const item: INodeExecutionData = { json: result, pairedItem: { item: i } };
 				if (this.getNodeParameter('download', i) as boolean) {
 					// The signed link needs no key: it is fetched without the credential.
-					const pdf = (await this.helpers.httpRequest({
+					const file = (await this.helpers.httpRequest({
 						method: 'GET',
 						url: result.url as string,
 						encoding: 'arraybuffer',
 					})) as ArrayBuffer;
 					const field = this.getNodeParameter('binaryPropertyName', i) as string;
-					const name =
-						(body.options as IDataObject | undefined)?.filename ?? `${result.id as string}.pdf`;
+					// An e-invoice made as XML (einvoice xml or xrechnung) is an XML file, named as the API names it.
+					const xml = result.type === 'xml';
+					const ext = xml ? '.xml' : '.pdf';
+					const given = String((body.options as IDataObject | undefined)?.filename ?? result.id);
+					const stem = xml ? given.replace(/\.pdf$/i, '') : given;
 					item.binary = {
 						[field]: await this.helpers.prepareBinaryData(
-							Buffer.from(pdf),
-							String(name).toLowerCase().endsWith('.pdf') ? String(name) : `${String(name)}.pdf`,
-							'application/pdf',
+							Buffer.from(file),
+							stem.toLowerCase().endsWith(ext) ? stem : `${stem}${ext}`,
+							xml ? 'application/xml' : 'application/pdf',
 						),
 					};
 				}
@@ -462,10 +497,15 @@ function renderBody(this: IExecuteFunctions, operation: string, i: number): IDat
 				.map((p) => p.trim())
 				.filter(Boolean);
 			if (paths.length) options.rawHtml = paths;
+		} else if (key === 'einvoice') {
+			// "Off" is false: a plain PDF even when the saved invoice has an e-invoice chosen.
+			options.einvoice = value === 'none' ? false : value;
 		} else {
 			options[key] = value;
 		}
 	}
+	// The newer option counts: the API refuses the two when they disagree.
+	if (options.einvoice !== undefined) delete options.facturx;
 	body.options = options;
 	return body;
 }

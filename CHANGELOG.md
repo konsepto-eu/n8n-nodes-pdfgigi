@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+
+- E-Invoice option for the invoice template: an e-invoice PDF (Factur-X / ZUGFeRD), the invoice data as XML (EN 16931, CII), or XRechnung 3.0 for German public bodies; "Off" turns a saved invoice's e-invoice off for one request. Paid plans only, as in the API.
+- With "Download the PDF" on, an e-invoice made as XML is added as an XML file (`.xml`, `application/xml`).
+- The Factur-X option stays for existing workflows; when both are set, E-Invoice counts.
+
 ## 0.1.1
 
 - The package no longer ships the TypeScript build cache (dist/tsconfig.tsbuildinfo).
