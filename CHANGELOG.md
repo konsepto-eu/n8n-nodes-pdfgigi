@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- Approval: Send (a PDF made with PDFGigi goes to someone to approve or decline; the link to pass on, or the request emailed with Email the Request To) and Get (its state and, once decided, the decision and the copy with the record page).
+- Document Request: Request (ask someone for a document; they photograph it or pick a file, and you get one PDF) and Get (its state and, once the document has arrived, the PDF's link).
+- PDFGigi Trigger: Approval Decided, Document Arrived (the PDF is ready) and Document Cannot Be Sent, each item once.
+
 ## 0.2.0
 
 - E-Invoice option for the invoice template: an e-invoice PDF (Factur-X / ZUGFeRD), the invoice data as XML (EN 16931, CII), or XRechnung 3.0 for German public bodies; "Off" turns a saved invoice's e-invoice off for one request. Paid plans only, as in the API.

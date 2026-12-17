@@ -10,6 +10,7 @@ import type {
 	JsonObject,
 } from 'n8n-workflow';
 import { NodeApiError, NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
+import { requestOperations, runRequestOperation } from './requests';
 import { apiRequest } from './transport';
 
 /*
@@ -203,7 +204,8 @@ export class PdfGigi implements INodeType {
 		group: ['output'],
 		version: [1],
 		subtitle: '={{$parameter["operation"] + ": " + $parameter["resource"]}}',
-		description: 'Create PDFs from a template and JSON, from HTML or from a web address',
+		description:
+			'Create PDFs from a template and JSON, from HTML or from a web address; send PDFs for approval; request documents',
 		defaults: { name: 'PDFGigi' },
 		inputs: [NodeConnectionTypes.Main],
 		outputs: [NodeConnectionTypes.Main],
@@ -216,6 +218,8 @@ export class PdfGigi implements INodeType {
 				type: 'options',
 				noDataExpression: true,
 				options: [
+					{ name: 'Approval', value: 'approval' },
+					{ name: 'Document Request', value: 'documentRequest' },
 					{ name: 'PDF', value: 'pdf' },
 					{ name: 'Template', value: 'template' },
 				],
@@ -339,6 +343,7 @@ export class PdfGigi implements INodeType {
 				hint: 'The name of the output binary field to put the file in',
 			},
 			renderOptions,
+			...requestOperations,
 			{
 				displayName: 'Return All',
 				name: 'returnAll',
@@ -390,6 +395,11 @@ export class PdfGigi implements INodeType {
 			try {
 				const resource = this.getNodeParameter('resource', i) as string;
 				const operation = this.getNodeParameter('operation', i) as string;
+				if (resource === 'approval' || resource === 'documentRequest') {
+					const result = await runRequestOperation.call(this, resource, operation, i);
+					out.push({ json: result, pairedItem: { item: i } });
+					continue;
+				}
 				if (resource === 'template') {
 					const { templates } = (await apiRequest.call(
 						this,
