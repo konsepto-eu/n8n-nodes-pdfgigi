@@ -22,16 +22,18 @@ On your own n8n: **Settings › Community Nodes › Install**, and enter `n8n-no
 
 **PDFGigi** node
 
-| Resource         | Operation               | What it does                                                                                                        |
-| ---------------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| PDF              | Create From Template    | A ready-made template (invoice, quote, receipt, certificate, …) or one saved in your account, filled with your JSON |
-| PDF              | Create From HTML        | Your own HTML and CSS                                                                                               |
-| PDF              | Create From Web Address | The address of a public https web page                                                                              |
-| Template         | Get Many                | Every ready-made and saved template your key can print                                                              |
-| Approval         | Send                    | A PDF made with PDFGigi goes to someone to approve or decline: the link to pass on, or the request emailed to them  |
-| Approval         | Get                     | The request's state and, once decided, the decision, who decided and the copy with the record page                  |
-| Document Request | Request                 | Ask someone for a document: they photograph it or pick a file on their phone, and you get one PDF                   |
-| Document Request | Get                     | The request's state and, once the document has arrived, the PDF's download link                                     |
+| Resource         | Operation               | What it does                                                                                                                                         |
+| ---------------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PDF              | Create From Template    | A ready-made template (invoice, quote, receipt, certificate, …) or one saved in your account, filled with your JSON                                  |
+| PDF              | Create From HTML        | Your own HTML and CSS                                                                                                                                |
+| PDF              | Create From Web Address | The address of a public https web page                                                                                                               |
+| Template         | Get Many                | Every ready-made and saved template your key can print                                                                                               |
+| PDF Link         | Send                    | A PDF made with PDFGigi goes to someone by link: the link to pass on, or emailed to them too                                                         |
+| PDF Link         | Get                     | The link's state, its settings and, on paid plans, its access report: when it was first and last opened, how many times it was opened and downloaded |
+| Approval         | Send                    | A PDF made with PDFGigi goes to someone to approve or decline: the link to pass on, or the request emailed to them                                   |
+| Approval         | Get                     | The request's state and, once decided, the decision, who decided and the copy with the record page                                                   |
+| Document Request | Request                 | Ask someone for a document: they photograph it or pick a file on their phone, and you get one PDF                                                    |
+| Document Request | Get                     | The request's state and, once the document has arrived, the PDF's download link                                                                      |
 
 Each Create operation returns the PDF's `id`, a signed download `url` (it works for one hour), `expiresAt`, `pages` and `bytes`. Turn on **Download the PDF** to also get the file itself as binary data, ready for an Email, Google Drive or S3 node.
 
@@ -45,8 +47,14 @@ Options: page format (A4, Letter), landscape, margins, file name, password, comp
 | Document Arrived        | Starts the workflow once for each document you asked for that has arrived, when its PDF is ready (`pdfUrl`).                                                                                                                            |
 | Document Cannot Be Sent | Starts the workflow once for each document request the other person said they cannot answer, with their note.                                                                                                                           |
 | New PDF                 | Starts the workflow once for each new PDF on your account, oldest first, with its `id`, `filename`, `createdAt`, a fresh download `url`, `expiresAt`, `pages` and `bytes`. n8n checks for new PDFs on the schedule you set in the node. |
+| PDF Downloaded          | Starts the workflow once for each PDF link, at its first download. On paid plans.                                                                                                                                                       |
+| PDF Opened              | Starts the workflow once for each PDF link, at its first opening. On paid plans.                                                                                                                                                        |
 
 The first check after you activate the workflow only marks where to start: PDFs made before it do not start the workflow.
+
+PDF Opened and PDF Downloaded read the access report of your 100 newest links. The free plan has no access report: there they do not start the workflow. If you open a link yourself while logged in to your PDFGigi dashboard, it is not counted.
+
+**Last Day** and **No Download Button** (PDF Link: Send, Additional Fields) are on paid plans too; on the free plan the node stops with the API's error `paid_only`. A new link takes credits from your plan, as in the dashboard.
 
 ## Credentials
 

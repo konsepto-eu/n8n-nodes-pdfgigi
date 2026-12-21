@@ -8,38 +8,61 @@ import type {
 import { NodeConnectionTypes } from 'n8n-workflow';
 import { apiRequest } from './transport';
 
-/** The API's page size limit for its lists (`GET /v1/files`, `/v1/approvals`, `/v1/requests`). */
+/** The API's page size limit for its lists (`GET /v1/files`, `/v1/approvals`, `/v1/requests`, `/v1/shares`). */
 const PAGE = 100;
 
+/** A PDF link's access report; null on the free plan, which has none. */
+const report = (o: IDataObject) => o.report as IDataObject | null;
+
 /**
- * The approval and document request events: one page of the list (newest created first), the items
- * the event keeps, each once, by the time it happened (decided or answered).
+ * The approval, document request and PDF link events: one page of the list (newest created first),
+ * the items the event keeps, each once, by the time it happened (decided, answered or first opened).
+ * Without `at` (the API gives no time of the first download), by the IDs seen.
  */
 const EVENTS: Record<
 	string,
-	{ path: string; key: string; keep: (o: IDataObject) => boolean; at: string }
+	{
+		path: string;
+		key: string;
+		keep: (o: IDataObject) => boolean;
+		at?: (o: IDataObject) => unknown;
+	}
 > = {
 	approvalDecided: {
 		path: '/v1/approvals',
 		key: 'approvals',
 		keep: (o) => o.state === 'approved' || o.state === 'declined',
-		at: 'decidedAt',
+		at: (o) => o.decidedAt,
 	},
 	documentArrived: {
 		path: '/v1/requests',
 		key: 'requests',
 		keep: (o) => o.state === 'arrived' && o.pdf === 'ready',
-		at: 'answeredAt',
+		at: (o) => o.answeredAt,
 	},
 	documentUnable: {
 		path: '/v1/requests',
 		key: 'requests',
 		keep: (o) => o.state === 'unable',
-		at: 'answeredAt',
+		at: (o) => o.answeredAt,
+	},
+	pdfDownloaded: {
+		path: '/v1/shares',
+		key: 'shares',
+		keep: (o) => Number(report(o)?.downloads ?? 0) > 0,
+	},
+	pdfOpened: {
+		path: '/v1/shares',
+		key: 'shares',
+		keep: (o) => Number(report(o)?.openings ?? 0) > 0,
+		at: (o) => report(o)?.firstOpenedAt,
 	},
 };
 
-/** Where the last poll of an event stopped: the newest time seen and the IDs seen at that time. */
+/**
+ * Where the last poll of an event stopped: the newest time seen and the IDs seen at that time, or,
+ * for an event without a time, every ID on the page it has happened to.
+ */
 interface EventCursor extends IDataObject {
 	event?: string;
 	at?: string;
@@ -69,7 +92,7 @@ export class PdfGigiTrigger implements INodeType {
 		group: ['trigger'],
 		version: [1],
 		description:
-			'Starts the workflow for each new PDF, decided approval or answered document request on your PDFGigi account',
+			'Starts the workflow for each new PDF, decided approval, answered document request, or opened or downloaded PDF link on your PDFGigi account',
 		subtitle: '={{$parameter["event"]}}',
 		defaults: { name: 'PDFGigi Trigger' },
 		inputs: [],
@@ -102,6 +125,18 @@ export class PdfGigiTrigger implements INodeType {
 						name: 'New PDF',
 						value: 'newPdf',
 						description: 'Each new PDF on your account, with its link',
+					},
+					{
+						name: 'PDF Downloaded',
+						value: 'pdfDownloaded',
+						description:
+							'A PDF you sent by link was downloaded for the first time. Reads the access report, which is on paid plans.',
+					},
+					{
+						name: 'PDF Opened',
+						value: 'pdfOpened',
+						description:
+							'A PDF you sent by link was opened for the first time. Reads the access report, which is on paid plans.',
 					},
 				],
 				default: 'newPdf',
@@ -168,15 +203,16 @@ export class PdfGigiTrigger implements INodeType {
 	}
 }
 
-/** An approval or document request event: the matching items not seen yet, oldest first. */
+/** An approval, document request or PDF link event: the matching items not seen yet, oldest first. */
 async function pollEvent(
 	this: IPollFunctions,
 	event: string,
 ): Promise<INodeExecutionData[][] | null> {
 	const e = EVENTS[event];
 	const body = await apiRequest.call(this, 'GET', e.path, undefined, { limit: PAGE });
-	const items = ((body[e.key] as IDataObject[] | undefined) ?? []).filter(e.keep);
-	const when = (o: IDataObject) => String(o[e.at] ?? '');
+	const page = (body[e.key] as IDataObject[] | undefined) ?? [];
+	const items = page.filter(e.keep);
+	const when = (o: IDataObject) => String(e.at?.(o) ?? '');
 
 	// "Fetch Test Event": the newest matching item, so the next steps can be mapped.
 	if (this.getMode() === 'manual') {
@@ -185,8 +221,24 @@ async function pollEvent(
 	}
 
 	const cursor = this.getWorkflowStaticData('node') as EventCursor;
+	// Without the access report nothing can be seen: the first poll that has it marks where to start,
+	// so openings from before a plan change are not all sent at once.
+	if (page.some((o) => o.report === null)) {
+		delete cursor.event;
+		return null;
+	}
 	// A cursor of another event (the event was changed) starts again.
 	const started = cursor.event === event;
+	if (!e.at) {
+		const seen = started ? (cursor.ids ?? []) : [];
+		const unseen = items.filter((o) => !seen.includes(String(o.id)));
+		cursor.ids = items.map((o) => String(o.id));
+		cursor.at = undefined;
+		cursor.event = event;
+		if (!started || !unseen.length) return null;
+		// The list is newest first.
+		return [unseen.reverse().map((json) => ({ json }))];
+	}
 	const fresh = started
 		? items.filter(
 				(o) =>

@@ -1,7 +1,7 @@
 {
 	"name": "n8n-nodes-pdfgigi",
-	"version": "0.3.0",
-	"description": "n8n node for PDFGigi: create PDFs from a template and JSON, from HTML or from a web address, send PDFs for approval, request documents, and start workflows on new PDFs, decisions and arrived documents.",
+	"version": "0.4.0",
+	"description": "n8n node for PDFGigi: create PDFs from a template and JSON, from HTML or from a web address, send PDFs by link or for approval, request documents, and start workflows on new PDFs, decisions, arrived documents and opened PDFs.",
 	"license": "MIT",
 	"homepage": "https://github.com/konsepto-eu/n8n-nodes-pdfgigi#readme",
 	"keywords": [

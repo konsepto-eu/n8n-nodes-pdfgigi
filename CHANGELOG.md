@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.4.0
+
+- PDF Link: Send (a PDF made with PDFGigi goes to someone by link: the link to pass on, or emailed to them with Email the Link To; on paid plans with a last day or without a download button) and Get (its state, its settings and, on paid plans, its access report).
+- PDFGigi Trigger: PDF Opened and PDF Downloaded, each link once, at its first opening and first download. They read the access report, which is on paid plans; on the free plan they do not start the workflow.
+
 ## 0.3.0
 
 - Approval: Send (a PDF made with PDFGigi goes to someone to approve or decline; the link to pass on, or the request emailed with Email the Request To) and Get (its state and, once decided, the decision and the copy with the record page).

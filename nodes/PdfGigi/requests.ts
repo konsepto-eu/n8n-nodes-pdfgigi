@@ -2,10 +2,17 @@ import type { IDataObject, IExecuteFunctions, INodeProperties } from 'n8n-workfl
 import { apiRequest } from './transport';
 
 /*
- * Approval and document requests (https://pdfgigi.com/en/api#approvals, #requests): what the
- * dashboard does with "Send for approval" and "Request a PDF", with the API key. Every answer is the
- * API's approval or request object, with the API's field names.
+ * Approvals, document requests and PDF links (https://pdfgigi.com/en/api#approvals, #requests,
+ * #shares): what the dashboard does with "Send for approval", "Request a PDF" and "Send PDF", with
+ * the API key. Every answer is the API's approval, request or link object, with the API's field names.
  */
+
+/** The API's path of each resource this file runs. */
+export const PATHS: Record<string, string> = {
+	approval: '/v1/approvals',
+	documentRequest: '/v1/requests',
+	pdfLink: '/v1/shares',
+};
 
 /** The languages of the page the other person sees, as the API takes them (the site's languages). */
 export const LANGUAGES = [
@@ -96,13 +103,37 @@ export const requestOperations: INodeProperties[] = [
 		default: 'request',
 	},
 	{
+		displayName: 'Operation',
+		name: 'operation',
+		type: 'options',
+		noDataExpression: true,
+		displayOptions: { show: { resource: ['pdfLink'] } },
+		options: [
+			{
+				name: 'Send',
+				value: 'send',
+				description:
+					'Send a PDF made with PDFGigi to someone by link: they open it in their browser and read it',
+				action: 'Send a PDF by link',
+			},
+			{
+				name: 'Get',
+				value: 'get',
+				description:
+					'The state and settings of a PDF link and, on paid plans, its access report: when it was opened and how many times it was opened and downloaded',
+				action: 'Get a PDF link',
+			},
+		],
+		default: 'send',
+	},
+	{
 		displayName: 'PDF ID',
 		name: 'fileId',
 		type: 'string',
 		default: '',
 		required: true,
 		placeholder: 'pdf_…',
-		displayOptions: showFor('approval', ['send']),
+		displayOptions: { show: { resource: ['approval', 'pdfLink'], operation: ['send'] } },
 		description: 'A PDF in your PDFGigi account: map the ID from a Create operation of this node',
 	},
 	language('approval', 'the recipient'),
@@ -164,9 +195,56 @@ export const requestOperations: INodeProperties[] = [
 		placeholder: 'drq_…',
 		displayOptions: showFor('documentRequest', ['get']),
 	},
+	language('pdfLink', 'the recipient'),
+	{
+		displayName: 'Additional Fields',
+		name: 'additionalFields',
+		type: 'collection',
+		placeholder: 'Add Field',
+		default: {},
+		displayOptions: showFor('pdfLink', ['send']),
+		options: [
+			{
+				displayName: 'Last Day',
+				name: 'endDate',
+				type: 'string',
+				default: '',
+				placeholder: '2026-12-31',
+				description:
+					'On paid plans: the last day the link opens, as YYYY-MM-DD (UTC), from today to the day the PDF’s storage time ends. Without it, the link opens as long as the PDF is stored.',
+			},
+			{
+				displayName: 'No Download Button',
+				name: 'noDownload',
+				type: 'boolean',
+				default: false,
+				description:
+					'Whether to leave the download and print buttons out of the recipient’s page. On paid plans.',
+			},
+		],
+	},
+	{
+		displayName: 'Email the Link To',
+		name: 'sendTo',
+		type: 'string',
+		placeholder: 'name@email.com',
+		default: '',
+		displayOptions: showFor('pdfLink', ['send']),
+		description:
+			'The recipient’s email address. We email them the link, and it is in the output too. Leave it empty to pass the link on yourself.',
+	},
+	{
+		displayName: 'PDF Link ID',
+		name: 'id',
+		type: 'string',
+		default: '',
+		required: true,
+		placeholder: 'shr_…',
+		displayOptions: showFor('pdfLink', ['get']),
+	},
 ];
 
-/** One item of an Approval or Document Request operation: the API's object. */
+/** One item of an Approval, Document Request or PDF Link operation: the API's object. */
 export async function runRequestOperation(
 	this: IExecuteFunctions,
 	resource: string,
@@ -174,7 +252,7 @@ export async function runRequestOperation(
 	i: number,
 ): Promise<IDataObject> {
 	const text = (name: string) => String(this.getNodeParameter(name, i, '') ?? '').trim();
-	const path = resource === 'approval' ? '/v1/approvals' : '/v1/requests';
+	const path = PATHS[resource];
 	if (operation === 'get')
 		return apiRequest.call(
 			this,
@@ -185,13 +263,14 @@ export async function runRequestOperation(
 			i,
 		);
 	const body: IDataObject = { language: text('language') };
-	if (resource === 'approval') body.fileId = text('fileId');
-	else {
-		body.title = text('title');
+	if (resource === 'documentRequest') body.title = text('title');
+	else body.fileId = text('fileId');
+	if (resource !== 'approval') {
 		const more = this.getNodeParameter('additionalFields', i, {}) as IDataObject;
-		for (const key of ['note', 'dueDate'])
+		for (const key of ['note', 'dueDate', 'endDate'])
 			if (typeof more[key] === 'string' && (more[key] as string).trim() !== '')
 				body[key] = (more[key] as string).trim();
+		if (more.noDownload === true) body.noDownload = true;
 	}
 	if (text('sendTo')) body.sendTo = text('sendTo');
 	return apiRequest.call(this, 'POST', path, body, undefined, i);
