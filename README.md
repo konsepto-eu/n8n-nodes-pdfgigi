@@ -58,7 +58,7 @@ PDF Opened and PDF Downloaded read the access report of your 100 newest links. T
 
 ## Credentials
 
-1. Sign up at [pdfgigi.com](https://pdfgigi.com) (the free plan includes 100 PDFs a month).
+1. Sign up at [pdfgigi.com](https://pdfgigi.com). The free plan includes 50 credits a month: a PDF made with this node takes 1 credit there, a new PDF link takes 10.
 2. Create an API key. It is shown once.
 3. In n8n, create **PDFGigi API** credentials and paste the key. n8n checks it against your account.
 
@@ -80,7 +80,7 @@ The fields each template takes, with a sample, are listed on its page at [pdfgig
 2. PDFGigi: **Create From Web Address**, `https://example.com/report`, landscape.
 3. Google Drive: upload the binary field.
 
-Errors from the API (quota used up, a page that could not be loaded, a render that took too long) show their code and message; with **On Error › Continue** the workflow goes on with the error in the item.
+Errors from the API (too few credits left, a page that could not be loaded, a render that took too long) show their code and message; with **On Error › Continue** the workflow goes on with the error in the item.
 
 ## Compatibility
 
